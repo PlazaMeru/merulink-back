@@ -59,6 +59,15 @@ class HolidayService
             }
         }
 
-        return $holidayMap;
+        // El config y Google traen los feriados de todo el año: se devuelven solo
+        // los que caen dentro del rango pedido.
+        $startDate = $start->format('Y-m-d');
+        $endDate   = $end->format('Y-m-d');
+
+        return array_filter(
+            $holidayMap,
+            fn ($holiday, $date) => $date >= $startDate && $date <= $endDate,
+            ARRAY_FILTER_USE_BOTH
+        );
     }
 }
