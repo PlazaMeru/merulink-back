@@ -18,6 +18,7 @@ use App\Models\Event;
 use App\Models\EventTemplate;
 
 use Illuminate\Http\Request;
+use App\Http\Requests\StoreEventTemplateRequest;
 use Illuminate\Support\Facades\DB;
 use App\Http\Resources\EventTemplateResource;
 
@@ -59,10 +60,38 @@ class EventTemplateController extends Controller
 
     /**
      * Update the specified resource in storage.
+     *
+     * La plantilla es un clon del evento original. 
+     * En templates de eventos su categoría y sus fechas/horas no se editan.
      */
-    public function update(Request $request, EventTemplate $eventTemplate)
+    public function update(StoreEventTemplateRequest $request, EventTemplate $eventTemplate)
     {
-        //
+        $data = $request->validated();
+        return DB::transaction(function () use ($eventTemplate, $data) {
+            $eventTemplate->update(['name' => $data['name']]);
+
+            $event = $eventTemplate->event;
+            $props = $event->extended_props ?? [];
+
+            foreach (['status', 'event_type', 'description', 'comments', 'create_alert', 'coloring_day'] as $key) {
+                if (array_key_exists($key, $data['extended_props'] ?? [])) {
+                    $props[$key] = $data['extended_props'][$key];
+                }
+            }
+
+            // Limpiar restos de intentos previos de guardar horas en la plantilla
+            unset($props['start_time'], $props['end_time']);
+
+            $event->update([
+                'title'          => $data['title'],
+                'location_id'    => $data['location_id'] ?? null,
+                'extended_props' => $props,
+            ]);
+
+            $eventTemplate->load(['event.eventCategory', 'event.location']);
+
+            return new EventTemplateResource($eventTemplate);
+        });
     }
 
     /**

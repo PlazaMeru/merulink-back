@@ -15,7 +15,7 @@ class EventTemplateService
         return DB::transaction(function () use ($event, $templateName) {
             // Replicar el evento base
             $clonEvent = $event->replicate();
-            
+
             // Limpiar fechas para la plantilla
             $clonEvent->start = null;
             $clonEvent->end = null;
