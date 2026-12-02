@@ -26,11 +26,18 @@ class AuthController extends Controller
     {
 
         $request->validate([
-            'username' => 'required|string',
+            // Solo letras (incluye acentos/ñ), números, punto, guion y guion bajo.
+            'username' => ['required', 'string', 'max:20', 'regex:/^[\p{L}\p{N}._-]+$/u'],
             'password' => 'required|string',
+        ], [
+            'username.regex'   => 'El nombre de usuario contiene caracteres no permitidos.',
+            'username.max'     => 'El nombre de usuario es demasiado largo.',
+            'username.required' => 'El nombre de usuario es obligatorio.',
         ]);
 
-        $user = User::where('username', $request->username)->first();
+        // Búsqueda sin distinguir mayúsculas/minúsculas: "AdmiN" == "admin".
+        $username = trim($request->username);
+        $user = User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])->first();
 
         // Verificar si existe y si la contraseña coincide
         if (! $user || ! Hash::check($request->password, $user->password)) {
