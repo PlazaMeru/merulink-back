@@ -33,7 +33,7 @@ use App\Http\Controllers\VacationController;
 
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::get('/public/calendar/events', [EventController::class, 'publicIndex']);
+    Route::get('/publico/calendario', [EventController::class, 'publicIndex']);
 
     // Cambio de contraseña
     Route::middleware(['auth:sanctum', 'abilities:password-change'])->group(function () {
