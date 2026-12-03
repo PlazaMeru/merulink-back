@@ -14,6 +14,7 @@ return [
     */
     'fixed' => [
         '01-01' => 'Año Nuevo',
+        '04-19' => 'Declaración de la Independencia',
         '05-01' => 'Día del Trabajador',
         '06-24' => 'Batalla de Carabobo',
         '07-05' => 'Día de la Independencia',

@@ -22,6 +22,15 @@ use App\Http\Controllers\ScraperController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\VacationController;
+use App\Http\Controllers\AttendancePunchController;
+use App\Http\Controllers\AttendanceSyncController;
+use App\Http\Controllers\BiometricHeartbeatController;
+use App\Http\Controllers\DecreedHolidayController;
+use App\Http\Controllers\AttendanceAtHomeController;
+use App\Http\Controllers\AttendanceEmployeeController;
+use App\Http\Controllers\AttendancePrepayrollController;
+use App\Http\Controllers\AttendancePunchQueryController;
+use App\Http\Controllers\AttendancePunchCorrectionController;
 
     // Ruta solo con fin informativo
     Route::get('/check-time', function () {
@@ -33,7 +42,15 @@ use App\Http\Controllers\VacationController;
 
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::get('/publico/calendario', [EventController::class, 'publicIndex']);
+    // Recepción de marcaciones desde el servicio de sincronización del dispositivo biométrico.
+    // No usa Sanctum: el dispositivo se autentica con su propio token (middleware biometric.device).
+    // Ruta versionada: el cliente es un servicio instalado en el hotel y su contrato debe mantenerse estable.
+    // Contrato documentado en docs/integrations/biometric-punches.md
+    Route::post('/integrations/biometric/v1/punches', [AttendancePunchController::class, 'store'])
+        ->middleware(['throttle:60,1', 'biometric.device']);
+    // Heartbeat of the sync worker: liveness, completed syncs and pickup of on-demand sync requests
+    Route::post('/integrations/biometric/v1/heartbeat', [BiometricHeartbeatController::class, 'store'])
+        ->middleware(['throttle:60,1', 'biometric.device']);
 
     // Cambio de contraseña
     Route::middleware(['auth:sanctum', 'abilities:password-change'])->group(function () {
@@ -108,6 +125,34 @@ use App\Http\Controllers\VacationController;
         Route::get('vacations', [VacationController::class, 'index']);
         Route::post('vacations', [VacationController::class, 'store']);
         Route::put('vacations/{vacation}', [VacationController::class, 'update']);
+
+        // Días no laborables decretados (carga manual de RRHH)
+        Route::group(['prefix' => 'decreed-holidays'], function () {
+            Route::get('/', [DecreedHolidayController::class, 'index']);
+            Route::post('/', [DecreedHolidayController::class, 'store']);
+            Route::delete('/{decreedHoliday}', [DecreedHolidayController::class, 'destroy'])->whereNumber('decreedHoliday');
+        });
+
+        // Prenómina semanal (viernes a jueves): resumen descriptivo de asistencia por empleado
+        Route::group(['prefix' => 'attendance'], function () {
+            Route::get('/prepayroll', [AttendancePrepayrollController::class, 'index']);
+            // Consultar: daily punches detail by date range and department
+            Route::get('/punches', [AttendancePunchQueryController::class, 'index']);
+            // En Casa: snapshot of the staff inside the premises right now
+            Route::get('/at-home', [AttendanceAtHomeController::class, 'index']);
+            // Modificar: manual punch corrections with audit trail (permissions checked in each Form Request)
+            Route::get('/employees', [AttendanceEmployeeController::class, 'index']);
+            Route::get('/employees/{employee}/punches', [AttendancePunchCorrectionController::class, 'index'])
+                ->whereNumber('employee');
+            Route::post('/punches/manual', [AttendancePunchCorrectionController::class, 'store']);
+            Route::patch('/punches/{punch}', [AttendancePunchCorrectionController::class, 'update'])
+                ->whereNumber('punch');
+            Route::post('/punches/{punch}/void', [AttendancePunchCorrectionController::class, 'void'])
+                ->whereNumber('punch');
+            // Last sync time and "Sincronizar ahora" (any attendance permission, checked in the controller)
+            Route::get('/sync-status', [AttendanceSyncController::class, 'status']);
+            Route::post('/sync', [AttendanceSyncController::class, 'store']);
+        });
 
     
 

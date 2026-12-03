@@ -32,7 +32,7 @@ class MenuController extends Controller
 
         // Usuario de emergencia recibe permisos FIJOS sobre empleados.
         // Resto de usuarios: permisos del role_snapshot.
-        $permissions = $user->username === env('EMERGENCY_USER')
+        $permissions = $user->username === config('app.emergency_user')
             ? PermissionHelper::emergencyEmployeePermissions()
             : ($user->employee?->roleSnapshot?->permissions ?? []);
 
