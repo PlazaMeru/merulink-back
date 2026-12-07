@@ -170,17 +170,24 @@ class EventController extends Controller
 
     public function batchBanking(BatchBankingEventRequest $request) 
     {   
-        $data = $request->validated(); // Array de objetos
+        $data = $request->validated(); // { year, category_key, events: [...] }
+        $year = (int) $data['year'];
+        $events = $data['events'] ?? [];
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $year, $events) {
             
             // En este caso los eventos siempre tienen la misma categoría
-            $eventCategoryId = EventCategory::where('key', $data[0]['category_key'])->value('id');
+            $eventCategoryId = EventCategory::where('key', $data['category_key'])->value('id');
 
-            if ($eventCategoryId) Event::where('event_category_id', $eventCategoryId)->delete();
+            // Solo se reemplazan las fechas del año solicitado (los demás años se conservan)
+            if ($eventCategoryId) {
+                Event::where('event_category_id', $eventCategoryId)
+                    ->whereYear('start', $year)
+                    ->delete();
+            }
 
             $createdEvents = new EloquentCollection;
-            foreach ($data as $eventData) {
+            foreach ($events as $eventData) {
                 $eventData['event_category_id'] = $eventCategoryId;
                 $event = Event::create($eventData);
                 $createdEvents->push($event);

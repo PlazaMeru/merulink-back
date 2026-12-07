@@ -22,24 +22,29 @@ class BatchBankingEventRequest extends FormRequest
     public function rules(): array
     {
         return [
-            '*.title'          => 'required|string',
-            '*.start'          => 'required|date',
-            '*.all_day'        => 'nullable|boolean',
-            '*.extended_props' => 'nullable|array',
-            '*.extended_props.status' => ['nullable', 'string', 'in:Creado'],
-            '*.extended_props.description' => ['nullable', 'string'],
-            '*.category_key'   => 'required|string|exists:event_categories,key',
+            'year'             => 'required|integer|min:2000|max:2100',
+            'category_key'     => 'required|string|exists:event_categories,key',
+            'events'           => 'present|array',
+            'events.*.title'   => 'required|string',
+            'events.*.start'   => 'required|date',
+            'events.*.end'     => 'nullable|date',
+            'events.*.all_day' => 'nullable|boolean',
+            'events.*.extended_props' => 'nullable|array',
+            'events.*.extended_props.status' => ['nullable', 'string', 'in:Creado'],
+            'events.*.extended_props.description' => ['nullable', 'string'],
         ];
     }
 
     public function attributes(): array
     {
         return [
-            '*.title' => 'título del evento',
-            '*.start' => 'fecha',
-            '*.extended_props.status' => 'estatus del evento',
-            '*.extended_props.description' => 'descripción del evento',
-            '*.category_key' => 'categoría',
+            'year' => 'año',
+            'category_key' => 'categoría',
+            'events' => 'lunes bancarios',
+            'events.*.title' => 'título del evento',
+            'events.*.start' => 'fecha',
+            'events.*.extended_props.status' => 'estatus del evento',
+            'events.*.extended_props.description' => 'descripción del evento',
         ];
     }
 }
