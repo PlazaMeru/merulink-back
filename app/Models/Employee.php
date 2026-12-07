@@ -13,6 +13,8 @@ class Employee extends Model
     protected $fillable = [
         'ci',
         'num_employee',
+        // ID del empleado en el dispositivo biométrico
+        'biometric_id',
         'first_name',
         'second_name',
         'last_name',
@@ -37,6 +39,23 @@ class Employee extends Model
         'use_transport',
         'retire_date',
     ];
+
+    protected static function booted(): void
+    {
+        // Al asignar o cambiar el ID biométrico, vincula las marcaciones que llegaron antes sin empleado
+        static::saved(function (Employee $employee) {
+            if (blank($employee->biometric_id)) {
+                return;
+            }
+
+            if ($employee->wasRecentlyCreated || $employee->wasChanged('biometric_id')) {
+                AttendancePunch::query()
+                    ->whereNull('employee_id')
+                    ->where('device_user_id', $employee->biometric_id)
+                    ->update(['employee_id' => $employee->id]);
+            }
+        });
+    }
 
     public function assignment(): HasOne
     {
@@ -70,6 +89,11 @@ class Employee extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);
+    }
+
+    public function attendancePunches(): HasMany
+    {
+        return $this->hasMany(AttendancePunch::class);
     }
 
     public function employeePeriods()
