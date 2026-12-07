@@ -11,10 +11,15 @@ POST /api/integrations/biometric/v1/punches
 
 Cada dispositivo tiene su propio token. No usa Sanctum ni usuarios de MeruLink.
 
-1. Registrar el dispositivo (una sola vez, en el servidor):
+1. Registrar el dispositivo (una sola vez, **dentro del contenedor** del backend; en el host
+   de Windows no hay PostgreSQL escuchando y el comando falla con *connection refused*):
 
    ```bash
-   php artisan attendance:device-create "Entrada personal" --model="FacePass 7 Pro" --location="Recepción"
+   # Producción (BD merulink, servicio .NET apuntando a localhost:8082)
+   docker exec merulink-demo-backend-1 php artisan attendance:device-create "Entrada personal" --model="FacePass 7 Pro" --location="Recepción"
+
+   # Desarrollo (BD merulink_dev, servicio .NET apuntando a localhost:8083)
+   docker exec merulink-demo-dev-backend-1 php artisan attendance:device-create "Entrada personal" --model="FacePass 7 Pro" --location="Recepción"
    ```
 
    El comando muestra el token **una sola vez**. En base de datos solo se guarda su hash SHA-256.
