@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Http\FormRequest;
+use App\Models\User;
 
 class StoreEmployeeRequest extends FormRequest
 {
@@ -13,6 +14,19 @@ class StoreEmployeeRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Normaliza el username antes de validar (mismo criterio que el login):
+     * sin espacios en los extremos y siempre en minúsculas.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('username'))) {
+            $this->merge([
+                'username' => mb_strtolower(trim($this->input('username'))),
+            ]);
+        }
     }
 
     /**
@@ -130,10 +144,32 @@ class StoreEmployeeRequest extends FormRequest
             'username' => [
                 'nullable',
                 'string',
+                'max:20',
+                // Solo letras (incluye acentos/ñ), números, punto, guion y guion bajo.
+                'regex:/^[\p{L}\p{N}._-]+$/u',
                 'required_if:use_meru_link,true',
-                Rule::unique('users', 'username')->ignore(
-                    $this->route('employee')?->user_id
-                ),
+                // Unicidad sin distinguir mayúsculas/minúsculas: quien registra
+                // "admin" es dueño de "Admin", "ADMIN", "aDmin", etc.
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $username = mb_strtolower(trim((string) $value));
+
+                    if ($username === '') {
+                        return;
+                    }
+
+                    $query = User::whereRaw('LOWER(username) = ?', [$username]);
+
+                    // Al editar, excluir el usuario actual (no choca consigo mismo)
+                    $currentUserId = $this->route('employee')?->user_id;
+
+                    if ($currentUserId) {
+                        $query->where('id', '!=', $currentUserId);
+                    }
+
+                    if ($query->exists()) {
+                        $fail('El nombre de usuario ya está en uso.');
+                    }
+                },
             ],
 
             'password' => [
@@ -332,6 +368,8 @@ class StoreEmployeeRequest extends FormRequest
             'assign_id.exists' => 'El locker seleccionado no tiene registro de emparejamiento',
             'username.required_if' => 'El nombre de usuario es requerido cuando se activa la opción Usa MeruLink.',
             'username.unique' => 'El nombre de usuario ya está en uso.',
+            'username.max' => 'El nombre de usuario debe tener máximo 20 caracteres.',
+            'username.regex' => 'El nombre de usuario solo admite letras, números, punto, guion y guion bajo.',
             'password.required_if' => 'La contraseña es requerida cuando se activa la opción Usa MeruLink.',
             'password.min' => 'La contraseña debe tener al menos 7 caracteres.',
             'password.max' => 'La contraseña debe tener máximo 20 caracteres.',
