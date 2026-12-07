@@ -41,6 +41,7 @@ use App\Http\Controllers\AttendancePunchCorrectionController;
     });
 
     Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/publico/calendario', [EventController::class, 'publicIndex']);
 
     // Recepción de marcaciones desde el servicio de sincronización del dispositivo biométrico.
     // No usa Sanctum: el dispositivo se autentica con su propio token (middleware biometric.device).
