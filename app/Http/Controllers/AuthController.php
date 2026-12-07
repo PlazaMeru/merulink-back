@@ -26,18 +26,11 @@ class AuthController extends Controller
     {
 
         $request->validate([
-            // Solo letras (incluye acentos/ñ), números, punto, guion y guion bajo.
-            'username' => ['required', 'string', 'max:20', 'regex:/^[\p{L}\p{N}._-]+$/u'],
+            'username' => 'required|string',
             'password' => 'required|string',
-        ], [
-            'username.regex'   => 'El nombre de usuario contiene caracteres no permitidos.',
-            'username.max'     => 'El nombre de usuario es demasiado largo.',
-            'username.required' => 'El nombre de usuario es obligatorio.',
         ]);
 
-        // Búsqueda sin distinguir mayúsculas/minúsculas: "AdmiN" == "admin".
-        $username = trim($request->username);
-        $user = User::whereRaw('LOWER(username) = ?', [mb_strtolower($username)])->first();
+        $user = User::where('username', $request->username)->first();
 
         // Verificar si existe y si la contraseña coincide
         if (! $user || ! Hash::check($request->password, $user->password)) {
@@ -88,7 +81,7 @@ class AuthController extends Controller
                 'roleName' => $user->employee?->roleSnapshot?->role_name ?? null,
                 // Usuario de emergencia recibe permisos FIJOS sobre empleados.
                 // Resto de usuarios: permisos del role_snapshot.
-                'permissions' => $user->username === env('EMERGENCY_USER')
+                'permissions' => $user->username === config('app.emergency_user')
                     ? PermissionHelper::emergencyEmployeePermissions()
                     : ($user->employee?->roleSnapshot?->permissions ?? []),
                 'departments' => $user->employee?->roleSnapshot?->departments ?? [],

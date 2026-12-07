@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Scheduled commands (routes/console.php) are defined in hotel local time;
+    // data keeps being stored in UTC. Read by Laravel's console kernel.
+    'schedule_timezone' => env('SCHEDULE_TIMEZONE', 'America/Caracas'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
@@ -122,5 +126,17 @@ return [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Emergency User
+    |--------------------------------------------------------------------------
+    |
+    | Username that receives fixed employee permissions instead of the ones
+    | from its role snapshot. Read through config() so it survives config:cache.
+    |
+    */
+
+    'emergency_user' => env('EMERGENCY_USER'),
 
 ];

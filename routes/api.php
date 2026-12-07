@@ -42,7 +42,15 @@ use App\Http\Controllers\AttendancePunchCorrectionController;
 
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::get('/publico/calendario', [EventController::class, 'publicIndex']);
+    // Recepción de marcaciones desde el servicio de sincronización del dispositivo biométrico.
+    // No usa Sanctum: el dispositivo se autentica con su propio token (middleware biometric.device).
+    // Ruta versionada: el cliente es un servicio instalado en el hotel y su contrato debe mantenerse estable.
+    // Contrato documentado en docs/integrations/biometric-punches.md
+    Route::post('/integrations/biometric/v1/punches', [AttendancePunchController::class, 'store'])
+        ->middleware(['throttle:60,1', 'biometric.device']);
+    // Heartbeat of the sync worker: liveness, completed syncs and pickup of on-demand sync requests
+    Route::post('/integrations/biometric/v1/heartbeat', [BiometricHeartbeatController::class, 'store'])
+        ->middleware(['throttle:60,1', 'biometric.device']);
 
     // Recepción de marcaciones desde el servicio de sincronización del dispositivo biométrico.
     // No usa Sanctum: el dispositivo se autentica con su propio token (middleware biometric.device).

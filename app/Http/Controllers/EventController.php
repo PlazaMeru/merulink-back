@@ -19,43 +19,129 @@ use App\Models\EventCategory;
 use App\Models\EventContact;
 
 use Illuminate\Http\Request;
+use App\Support\EventDateRange;
 use Illuminate\Support\Facades\DB;
+use App\Services\BirthdayEventService;
 use App\Services\EventTemplateService;
 use App\Services\EventContactService;
+use App\Services\GoogleCalendarEventService;
 
 use App\Http\Resources\EventResource;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\BatchBankingEventRequest;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use App\Helpers\ApiResponseHelper;
-use App\Http\Resources\PublicCalendarEventResource;
-use App\Services\EventCalendarService;
 
 class EventController extends Controller
 {
+    protected $birthdayEventService;
+
+    public function __construct(BirthdayEventService $birthdayEventService)
+    {
+        $this->birthdayEventService = $birthdayEventService;
+    }
+
     /**
      * Display a listing of the resource.
      */
     
     // use Illuminate\Support\Facades\DB;
 
-    public function index(Request $request, EventCalendarService $calendarService)
+    public function index(Request $request, GoogleCalendarEventService $googleCalendarEventService)
     {
-        $events = $calendarService->getEvents($request);
+        $categoryKeys = explode(',', $request->categoryKeys);
+        $applyHistory = $request->boolean('history');
+        $anyDateInCategory = $request->boolean('anyDateInCategory');
 
-        return response()->json(['data' => $events->all()]);
-    }
+        $getAllCategories = in_array('all', $categoryKeys);
+        $includeBirthdays = $getAllCategories || in_array('meru-birthdays', $categoryKeys);
+        $includeGoogleEvents = in_array('google-calendar', $categoryKeys);
+        $includeRegularEvents = $getAllCategories || count(array_diff($categoryKeys, ['meru-birthdays'])) > 0;     
 
-    public function publicIndex(Request $request, EventCalendarService $calendarService)
-    {
-        $events = $calendarService->getEvents($request);
-
-        return ApiResponseHelper::createResponse(
-            'ok',
-            'public_calendar_events_fetched',
-            'Eventos públicos obtenidos correctamente',
-            PublicCalendarEventResource::collection($events)->resolve()
+        $today = now();
+        $year = $request->integer('year') ?: $today->year;
+        $month = $request->filled('month') ? $request->integer('month') : null;
+        $startOfYear = now()->setYear($year)->startOfYear();
+        $endOfYear = now()->setYear($year)->endOfYear(); 
+        $getAllYear = $getAllCategories || $anyDateInCategory;
+        
+        [$startDate, $endDate] = EventDateRange::resolve(
+            $year,
+            $month,
+            $getAllYear,
+            $applyHistory,
+            $today
         );
+
+        // colección base
+        $events = collect();
+
+        // Eventos Regulares
+        if ($includeRegularEvents) {
+
+            $query = Event::with(['eventCategory', 'location'])->onlyEventOrigin();
+
+            // Filtrar por categorías
+            if (!$getAllCategories) {
+                $query->whereHas('eventCategory', function($q) use ($categoryKeys) {
+                    $q->whereIn('key', $categoryKeys);
+                });
+            }
+
+            if ($month || $getAllYear) { 
+                $query->whereBetween('start', [$startDate, $endDate]);
+            } elseif ($applyHistory) {
+
+                if ($year !== $today->year) { // historial de años anteriores
+                    $query->whereBetween('start', [$startOfYear, $endOfYear]);
+                } else {
+                    $query->whereBetween('start', [$startOfYear, $today]);
+                }
+
+            } else { // flujo por default
+                $query->where('start', '>=', $startDate);
+            }
+     
+            $query->orderBy('start', $applyHistory ? 'desc' : 'asc'); 
+
+            $eventResults = EventResource::collection($query->get())->resolve();
+            $events = $events->concat($eventResults);
+
+            if ($includeGoogleEvents || $getAllCategories) {
+
+                $googleEvents = $googleCalendarEventService
+                    ->getFilteredEvents(
+                        $year,
+                        $startDate,
+                        $endDate,
+                        $applyHistory,
+                        $today
+                    );
+                $events = $events->concat($googleEvents);
+
+            }
+        }
+
+        // Cumpleaños
+        if ($includeBirthdays) {
+            $events = $events->concat($this->birthdayEventService->calculateBirthdayEvents($startDate, $endDate, $year, $applyHistory));
+        }
+
+        // agrupar y ordenar cronológicamente ve-holidays y google-calendar events
+        if (in_array('ve-holidays', $categoryKeys)) {
+            $events = $events
+                ->sortBy(function ($event) {
+                    return \Carbon\Carbon::parse(
+                        $event['start']
+                    )->timestamp;
+
+                }, SORT_REGULAR, $applyHistory)
+                ->values();
+
+            return response()->json([
+                'data' => $events->all()
+            ]);
+        }
+        return response()->json([ 'data' => $events->values()->all() ]);
     }
 
 

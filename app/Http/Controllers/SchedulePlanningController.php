@@ -593,33 +593,6 @@ class SchedulePlanningController extends Controller
         // OBTENER FERIADOS (Fijos + Google Calendar unificados)
         $holidaysMap = $this->holidayService->getHolidaysInRange($carbonStart, $carbonEnd);
 
-        // Eventos destacados = eventos internos con coloring_day (BD) + feriados
-        // fijos/Google de la quincena (ambas fuentes ya vienen acotadas al rango).
-        $holidayEvents = collect($holidaysMap)
-            ->map(function ($holiday, $date) {
-                return [
-                    'id'           => 'holiday-' . $date,
-                    'title'        => $holiday['title'] ?? 'Feriado',
-                    'start'        => $date . ' 00:00:00',
-                    'end'          => $date . ' 00:00:00',
-                    'all_day'      => true,
-                    'coloring_day' => true,
-                    'non_working'  => true,
-                    'category'     => null,
-                    'location'     => null,
-                    'status'       => null,
-                    'event_type'   => null,
-                    'description'  => null,
-                    'comments'     => null,
-                ];
-            })
-            ->values();
-
-        $highlightedEvents = collect($events)
-            ->concat($holidayEvents)
-            ->sortBy('start')
-            ->values();
-
         if ($planning?->id) {
             $planning->recordHistoryOnce('viewed', 'Horario visualizado');
         }
@@ -637,8 +610,6 @@ class SchedulePlanningController extends Controller
             'shifts'       => collect($shifts)->prepend(SystemShift::FREE->getData()), // Inyectar shift del sistema
             'reviewedBy'   => $this->getWorkflowUser($planning, 'reviewed'),
             'approvedBy'   => $this->getWorkflowUser($planning, 'approved'),
-            // Eventos destacados / feriados de la quincena (para el panel de detalle)
-            'highlightedEvents' => $highlightedEvents,
             'lastModification' => Carbon::parse($planning?->updated_at)->format('d/m/Y'),
             'employees'    => $groupedEmployees->map(function ($group) use ($events, $shifts, $isClosed, $holidaysMap, $planning) {
                 return $group->map(function ($employee) use ($events, $shifts, $isClosed, $holidaysMap, $planning) {

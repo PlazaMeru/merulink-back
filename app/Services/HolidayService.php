@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DecreedHoliday;
 use Carbon\Carbon;
 
 class HolidayService
@@ -59,15 +60,16 @@ class HolidayService
             }
         }
 
-        // El config y Google traen los feriados de todo el año: se devuelven solo
-        // los que caen dentro del rango pedido.
-        $startDate = $start->format('Y-m-d');
-        $endDate   = $end->format('Y-m-d');
+        // Días no laborables decretados (carga manual de RRHH): prevalecen sobre los demás en la misma fecha
+        $decreedHolidays = DecreedHoliday::whereBetween('date', [$start->toDateString(), $end->toDateString()])->get();
+        foreach ($decreedHolidays as $decreed) {
+            $holidayMap[$decreed->date->toDateString()] = [
+                'title' => $decreed->title,
+                'nonWorking' => true,
+                'decreed' => true,
+            ];
+        }
 
-        return array_filter(
-            $holidayMap,
-            fn ($holiday, $date) => $date >= $startDate && $date <= $endDate,
-            ARRAY_FILTER_USE_BOTH
-        );
+        return $holidayMap;
     }
 }
